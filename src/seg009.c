@@ -2183,10 +2183,13 @@ void init_digi() {
 	desired->userdata = NULL;
 #ifdef PANDORY
 	// The device's ALSA "default" can be busy or not the card the stock system plays on (the stock card is "internal").
-	// Try the default a few times, then "internal" through AUDIODEV; log every try (playbook 20.9, 20.10).
+	// The launcher sets AUDIODEV=internal. Try that a few times, then the other choice; log every try (playbook 20.9, 20.10).
 	int pandory_rc = -1;
 	for (int attempt = 0; attempt < 5 && pandory_rc != 0; ++attempt) {
-		if (attempt == 3) { SDL_setenv("AUDIODEV", "internal", 1); printf("audio: trying AUDIODEV=internal\n"); }
+		if (attempt == 3) { // the launcher sets AUDIODEV=internal (the stock card); if that never opened, try SDL's default
+			if (SDL_getenv("AUDIODEV")) { unsetenv("AUDIODEV"); printf("audio: trying the default device\n"); }
+			else { SDL_setenv("AUDIODEV", "internal", 1); printf("audio: trying AUDIODEV=internal\n"); }
+		}
 		pandory_rc = SDL_OpenAudio(desired, NULL);
 		if (pandory_rc != 0) {
 			printf("audio: open try %d failed: %s\n", attempt + 1, SDL_GetError());

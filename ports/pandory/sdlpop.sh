@@ -27,6 +27,9 @@ echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null |
 # to the box's system files. Then log who holds the card and the mixer's level.
 [ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
 amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
+# Play on the card the stock system plays on ("internal"). SDL's "default" can be busy on this box; the Hypseus launcher
+# falls back to "internal" for the same reason and the user confirmed that fixes it. The game falls back to "default" if this fails.
+AUDIODEV=internal; export AUDIODEV
 echo "audio: /tmp/alsa_device.cfg = $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(fuser -v /dev/snd/pcmC*p 2>&1 | tr '\n' ' ')" >> "$LOG"
 echo "audio: $(amixer sget Master 2>/dev/null | grep -m1 'Playback [0-9]')" >> "$LOG"
 # Picture: the default is the largest whole-number size (640x480 screen: 2x). Remove the # to change it:

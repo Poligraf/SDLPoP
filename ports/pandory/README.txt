@@ -30,8 +30,8 @@ FILES
   SDLPoP.ini ..... the game's settings. In this package start_fullscreen and use_integer_scaling are on.
   mods/ .......... SDLPoP's mod folder (see mods.txt)
 
-Sound: the launcher first does what the stock menu does (play on the internal card, path HP), and the game retries opening the
-sound device, then tries the "internal" card. sdlpop.log has the "audio:" lines (who holds the card, every failed try).
+Sound: the launcher first does what the stock menu does (play on the internal card, path HP), plays on the "internal" card, and the game retries opening the
+sound device, then tries the default one. sdlpop.log has the "audio:" lines (who holds the card, every failed try).
 Music: the original music files are not part of SDLPoP's download (the log says "Failed to load sound" for them: normal).
 Volume: the game's own volume is at its normal level; the launcher logs the mixer's level at start.
 Licence: GPL-3 (LICENSE.txt). Built with Linaro GCC 6.3.1 against SDL 2.0.7 and the device's SDL2_image.
