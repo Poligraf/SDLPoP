@@ -1,0 +1,40 @@
+# SDLPoP for the Pandory DX: build notes
+
+Branch `pandorydx`. Base: upstream master f7be2e9. Built with Linaro GCC 6.3.1 (Cortex-A7, NEON, hard-float) against the
+device's SDL 2.0.7 and SDL2_image.
+
+## Needs
+* A checkout of https://github.com/Poligraf/pandorydx-toolchain (default path `/opt/pandorydx`).
+* `cmake`, `git`, `ninja` (or make), optional `ccache`; `zip` for packaging.
+* For the tests only: host `gcc`, SDL2 and SDL2_image development files, `python3`, and `qemu-user-static` for the smoke test.
+
+## Build
+```sh
+cd <this repo> && sh ports/pandory/build.sh [--sdk /path/to/pandorydx-toolchain]
+```
+Output: `build/pandory/bin/prince` (already stripped). The first run fetches the SDL 2.0.7 and SDL_image 2.0.1
+**headers** into `build/downloads/` (the libraries come from the toolchain's `libraries_from_pandoradx/`).
+After changing flags or the toolchain: `rm -rf build/pandory`.
+
+## Device package
+```sh
+sh ports/pandory/package.sh [output folder]     # writes sdlpop.zip (default: ../dist)
+```
+It stages `sdlpop/pandory/sdlpop/` (game folder) and `sdlpop/roms_pandory/scripts/sdlpop.sh` (launcher), strips the binary,
+patches `SDLPoP.ini` (fullscreen and integer scaling on), sets modes 755/644. Copy the zip's `sdlpop/` contents to the
+root of the card. The player's README is `ports/pandory/README.txt` (copied into the zip).
+
+## Tests
+* Picture at each screen size (host build, no device needed): `sh ports/pandory/tests/scaling_test.sh [WxH ...]`
+  (default 640x480 and 1280x720; bonus 384x224 336x240 1024x600).
+* Key mapping: `cd ports/pandory/tests && cc -std=c99 -I.. keys_test.c -o keys_test && ./keys_test` prints `keys ok`.
+* Start under qemu (run from the repo root so `data/` is found; the `disk` audio driver is needed because the device's
+  SDL asserts with `dummy`):
+  ```sh
+  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=/dev/null \
+    qemu-arm-static -L <toolchain>/../ports/.sysroot -E LD_LIBRARY_PATH=<toolchain>/libraries_from_pandoradx build/pandory/bin/prince
+  ```
+  (`.sysroot/lib` is a symlink to `<toolchain>/libraries_from_pandoradx`.)
+
+## Switches
+`PANDORYPOP_SCALE=integer|fit|stretch` (launcher). Host-test only, never on the device: `-DPANDORYPOP_SCALING_TEST`.
