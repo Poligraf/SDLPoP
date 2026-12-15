@@ -38,3 +38,11 @@ root of the card. The player's README is `ports/pandory/README.txt` (copied into
 
 ## Switches
 `PANDORYPOP_SCALE=integer|fit|stretch` (launcher). Host-test only, never on the device: `-DPANDORYPOP_SCALING_TEST`.
+
+## Sound on the device
+Started from the stock menu the first test build had no sound: `SDL_OpenAudio: ALSA: Couldn't open audio device: Device or
+resource busy` (SDL's "default" is not the card the stock system plays on, `internal`). The launcher now runs the stock
+sound setup (`av_config_hp.sh --set-playback internal`, `Playback Path HP`; playbook 20.10) and logs the card's holders,
+and the game retries the open 3 times, then 2 more with `AUDIODEV=internal` (PANDORY builds, `init_digi`). Which of these
+fixes it on the device is not known yet: read the `audio:` lines in `sdlpop.log`. The mixer is the user's knob (3% = -38 dB
+in the test log). The original music files are not in the repo, so "Failed to load sound N" lines are normal.

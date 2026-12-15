@@ -2181,7 +2181,23 @@ void init_digi() {
 	desired->samples = 1024;
 	desired->callback = audio_callback;
 	desired->userdata = NULL;
+#ifdef PANDORY
+	// The device's ALSA "default" can be busy or not the card the stock system plays on (the stock card is "internal").
+	// Try the default a few times, then "internal" through AUDIODEV; log every try (playbook 20.9, 20.10).
+	int pandory_rc = -1;
+	for (int attempt = 0; attempt < 5 && pandory_rc != 0; ++attempt) {
+		if (attempt == 3) { SDL_setenv("AUDIODEV", "internal", 1); printf("audio: trying AUDIODEV=internal\n"); }
+		pandory_rc = SDL_OpenAudio(desired, NULL);
+		if (pandory_rc != 0) {
+			printf("audio: open try %d failed: %s\n", attempt + 1, SDL_GetError());
+			fflush(stdout);
+			SDL_Delay(250);
+		}
+	}
+	if (pandory_rc != 0) {
+#else
 	if (SDL_OpenAudio(desired, NULL) != 0) {
+#endif
 		sdlperror("init_digi: SDL_OpenAudio");
 		//quit(1);
 		digi_unavailable = 1;

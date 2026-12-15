@@ -22,6 +22,13 @@ echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/d
 echo "stack limit: $(ulimit -s), $(grep -E 'MemAvailable|MemFree' /proc/meminfo 2>/dev/null | head -1)" >> "$LOG"
 # The mixer's level (the knob cannot be followed from here; the game's own volume stays at its normal level).
 echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p')" >> "$LOG"
+# Sound: the same setup the stock menu does at its start (play on the internal card, output path HP), so a standalone
+# program is not left with a busy or unconfigured card (playbook 20.10). It only runs the box's own tools; nothing is written
+# to the box's system files. Then log who holds the card and the mixer's level.
+[ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
+amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
+echo "audio: /tmp/alsa_device.cfg = $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(fuser -v /dev/snd/pcmC*p 2>&1 | tr '\n' ' ')" >> "$LOG"
+echo "audio: $(amixer sget Master 2>/dev/null | grep -m1 'Playback [0-9]')" >> "$LOG"
 # Picture: the default is the largest whole-number size (640x480 screen: 2x). Remove the # to change it:
 #   fit = fills the screen keeping the shape, stretch = the original 4:3 shape (taller pixels)
 # export PANDORYPOP_SCALE=fit
