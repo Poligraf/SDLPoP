@@ -30,7 +30,8 @@ amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
 # Play on the card the stock system plays on ("internal"). SDL's "default" can be busy on this box; the Hypseus launcher
 # falls back to "internal" for the same reason and the user confirmed that fixes it. The game falls back to "default" if this fails.
 AUDIODEV=internal; export AUDIODEV
-echo "audio: /tmp/alsa_device.cfg = $(cat /tmp/alsa_device.cfg 2>/dev/null), card used by: $(fuser -v /dev/snd/pcmC*p 2>&1 | tr '\n' ' ')" >> "$LOG"
+HOLD=""; for P in $(fuser /dev/snd/pcmC*p 2>/dev/null); do case "$P" in *[!0-9]*) continue;; esac; HOLD="$HOLD $P($(cat /proc/$P/comm 2>/dev/null))"; done
+echo "audio: /tmp/alsa_device.cfg = $(cat /tmp/alsa_device.cfg 2>/dev/null), AUDIODEV=$AUDIODEV, card held by:${HOLD:- nobody}" >> "$LOG"
 echo "audio: $(amixer sget Master 2>/dev/null | grep -m1 'Playback [0-9]')" >> "$LOG"
 # Picture: the default is the largest whole-number size (640x480 screen: 2x). Remove the # to change it:
 #   fit = fills the screen keeping the shape, stretch = the original 4:3 shape (taller pixels)
@@ -39,5 +40,5 @@ HOME="$GAME_DIR" \
     ./"$BIN_NAME" "$@" >> "$LOG" 2>&1
 EXIT_CODE=$?
 echo "${BIN_NAME} exit code: $EXIT_CODE (128 + n: killed by signal n)" >> "$LOG"
-unset BIN_NAME GAME_DIR DIR GOV LOG
+unset BIN_NAME GAME_DIR DIR GOV LOG HOLD P
 exit "$EXIT_CODE"

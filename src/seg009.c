@@ -2836,6 +2836,45 @@ void draw_overlay(void) {
 	}
 }
 
+#ifdef PANDORYPOP_SCALING_TEST
+// Host-native playability test (ports/pandory/tests/buttons_test.sh). Never built for the device.
+//   PANDORYPOP_TEST_KEYS="frame:scancode:d;frame:scancode:u;..."  pushes real SDL key events (cabinet scancodes, before the
+//   remap) at the given presented frame; PANDORYPOP_TEST_PROBE=1 prints the game's state every frame.
+static void pandory_test_keys_and_probe(int frame);
+static void pandory_test_tick(void) { // called from process_events: one test frame per 80 ms, whatever loop (game, menu) is running
+	static Uint32 last = 0; static int frame = 0;
+	Uint32 now = SDL_GetTicks();
+	if (last == 0) last = now;
+	if (now - last >= 80) { last = now; pandory_test_keys_and_probe(++frame); }
+}
+static void pandory_test_keys_and_probe(int frame) {
+	static const char *script = NULL; static int inited = 0;
+	if (!inited) { inited = 1; script = getenv("PANDORYPOP_TEST_KEYS"); }
+	if (script) {
+		const char *c = script;
+		while (*c) {
+			int f = 0, sc = 0; char kind = 0; int n = 0;
+			if (sscanf(c, "%d:%d:%c%n", &f, &sc, &kind, &n) < 3) break;
+			if (f == frame) {
+				SDL_Event e; memset(&e, 0, sizeof(e));
+				e.type = (kind == 'd') ? SDL_KEYDOWN : SDL_KEYUP;
+				e.key.state = (kind == 'd') ? SDL_PRESSED : SDL_RELEASED;
+				e.key.keysym.scancode = (SDL_Scancode)sc;
+				e.key.keysym.sym = SDL_GetKeyFromScancode((SDL_Scancode)sc);
+				SDL_PushEvent(&e);
+			}
+			c += n; if (*c == ';') c++;
+		}
+	}
+	if (getenv("PANDORYPOP_TEST_EXIT") && frame >= atoi(getenv("PANDORYPOP_TEST_EXIT"))) { printf("test: exit at frame %d\n", frame); fflush(stdout); exit(0); }
+	if (getenv("PANDORYPOP_TEST_PROBE")) {
+		printf("probe %d menu=%d paused=%d level=%d x=%d dir=%d act=%d fr=%d cx=%d cy=%d sh=%d\n", frame, (int)is_menu_shown, (int)is_paused,
+		       (int)current_level, (int)Kid.x, (int)Kid.direction, (int)Kid.action, (int)Kid.frame, (int)control_x, (int)control_y, (int)control_shift);
+		fflush(stdout);
+	}
+}
+#endif
+
 void update_screen() {
 	draw_overlay();
 	SDL_Surface* surface = get_final_surface();
@@ -3544,6 +3583,9 @@ void process_events() {
 	// (We still want to process all events in the queue. For instance, there might be
 	// simultaneous SDL2 KEYDOWN and TEXTINPUT events.)
 	SDL_Event event;
+#ifdef PANDORYPOP_SCALING_TEST
+	pandory_test_tick();
+#endif
 	while (SDL_PollEvent(&event) == 1) { // while there are still events to be processed
 #ifdef PANDORY
 		pandory_remap_event(&event);

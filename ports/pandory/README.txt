@@ -7,16 +7,20 @@ The game's own data files are part of the SDLPoP project and are included. Nothi
 Install: copy the contents of the zip's sdlpop folder to the ROOT of the card (it merges with pandory/ and roms_pandory/).
 Start it from the front end: "sdlpop".
 
-CONTROLS (cabinet, player 1)
+CONTROLS (cabinet; player 1 buttons A-F, Start 1, Select I. Player 2's Start 2 and Select 9 work like player 1's)
   Arrows ......... walk, jump (up), crouch (down), climb
   A .............. action (the Shift key): hold with a direction to step carefully, grab a ledge,
-                   pick up the sword, drink a potion, fight
-  B .............. Enter: continue, skip messages
-  Start (1) ...... pause menu (resume, quicksave, quickload, restart level, settings, restart game, quit)
-  Select (I) ..... Escape: pause
-  In the pause menu: arrows move, A chooses, B or Start goes back / closes it.
+                   pick up the sword, drink a potion, strike with the sword. In the pause menu: choose.
+  B .............. jump left (the Home key)
+  C .............. jump right (the Page Up key)
+  D .............. quicksave (F6)
+  E .............. quickload (F9)
+  F .............. not used
+  Start (1) ...... opens the pause menu (resume, quicksave, quickload, restart level, settings, restart game, quit); Start again closes it
+  Select (I) ..... pause
+  In the pause menu: arrows move, A chooses, Start closes it.
   To leave the game: Start, QUIT GAME, A (then A again to confirm "Quit SDLPoP?").
-  Select is never needed to play. Player 2 keys are not used (single player game).
+  Select is never needed to play.
 
 PICTURE
   The game draws 320x200 and the screen scales it, whole-number sizes by default (640x480: 2x = 640x400 with black bars;
@@ -32,6 +36,6 @@ FILES
 
 Sound: the launcher first does what the stock menu does (play on the internal card, path HP), plays on the "internal" card, and the game retries opening the
 sound device, then tries the default one. sdlpop.log has the "audio:" lines (who holds the card, every failed try).
-Music: the original music files are not part of SDLPoP's download (the log says "Failed to load sound" for them: normal).
+Music: the game plays its built-in music; the optional OGG music files are not included (the log says "Failed to load sound" for them: normal).
 Volume: the game's own volume is at its normal level; the launcher logs the mixer's level at start.
 Licence: GPL-3 (LICENSE.txt). Built with Linaro GCC 6.3.1 against SDL 2.0.7 and the device's SDL2_image.
