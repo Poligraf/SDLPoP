@@ -82,6 +82,12 @@ set(SOURCE_FILES
         icon.rc
         )
 
+option(PANDORY "Build for the Pandory DX (see ports/pandory)" OFF)
+if(PANDORY)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/../ports/pandory/pandory.cmake)
+    return()
+endif()
+
 if (NOT(APPLE AND CREATE_BUNDLE))
     add_executable(prince ${SOURCE_FILES})
 else()
