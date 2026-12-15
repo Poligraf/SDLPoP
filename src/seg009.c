@@ -2189,6 +2189,11 @@ void init_digi() {
 	}
 	//SDL_PauseAudio(0);
 	digi_audiospec = desired;
+#ifdef PANDORY
+	printf("audio: opened, game format %d Hz, %d channels, %d frames a buffer (%s; SDL converts if the device differs)\n",
+	       desired->freq, desired->channels, desired->samples, SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?");
+	fflush(stdout);
+#endif
 }
 
 const int sound_channel = 0;
@@ -2490,6 +2495,9 @@ void apply_aspect_ratio() {
 }
 
 void window_resized() {
+#ifdef PANDORY
+	return; // pandory_apply_scale() owns the integer-scale switch
+#endif
 #if SDL_VERSION_ATLEAST(2,0,5) // SDL_RenderSetIntegerScale
 	if (use_integer_scaling) {
 		int window_width, window_height;
@@ -2555,8 +2563,52 @@ void init_scaling(void) {
 	}
 }
 
+#ifdef PANDORY
+// PANDORYPOP_SCALE=integer|fit|stretch (CLAUDE.md 5.1). The game draws 320x200; the GPU scales it, the CPU does nothing extra.
+//   integer: largest whole factor, square pixels, black borders (default; falls back to fit if it would show under 60% of the height)
+//   fit:     aspect-correct 16:10, any size
+//   stretch: the original 4:3 (320x200 shown as 320x240), any size
+static void pandory_apply_scale(void) {
+	if (renderer_ == NULL) return;
+	int W = 0, H = 0;
+	SDL_GetRendererOutputSize(renderer_, &W, &H);
+	const char *env = getenv("PANDORYPOP_SCALE");
+	const char *mode = (env && *env) ? env : NULL;
+	int n = 1;
+	if (W >= 320 && H >= 200) { int nw = W / 320, nh = H / 200; n = nw < nh ? nw : nh; }
+	if (mode == NULL) {
+		if (use_correct_aspect_ratio) mode = "stretch";
+		else if (use_integer_scaling && n >= 1 && W >= 320 && H >= 200 && (n * 200) * 10 >= H * 6) mode = "integer";
+		else mode = "fit";
+	}
+	if (strcmp(mode, "stretch") == 0) {
+		SDL_RenderSetIntegerScale(renderer_, SDL_FALSE);
+		SDL_RenderSetLogicalSize(renderer_, 320 * 5, 200 * 6);
+		printf("display: %dx%d, game 320x200, stretch 4:3 (original aspect)\n", W, H);
+	} else if (strcmp(mode, "integer") == 0 && W >= 320 && H >= 200) {
+		SDL_RenderSetLogicalSize(renderer_, 320, 200);
+		SDL_RenderSetIntegerScale(renderer_, SDL_TRUE);
+		printf("display: %dx%d, game 320x200, integer %dx (%dx%d)\n", W, H, n, 320 * n, 200 * n);
+	} else {
+		SDL_RenderSetIntegerScale(renderer_, SDL_FALSE);
+		SDL_RenderSetLogicalSize(renderer_, 320, 200);
+		double f = (double)W / 320 < (double)H / 200 ? (double)W / 320 : (double)H / 200;
+		printf("display: %dx%d, game 320x200, fit %.2fx\n", W, H, f);
+	}
+	fflush(stdout);
+}
+#endif
+
 // seg009:38ED
 void set_gr_mode(byte grmode) {
+#ifdef PANDORYPOP_SCALING_TEST
+	{ // host-native picture test (ports/pandory/tests): a window of exactly WxH, not fullscreen
+		int tw = 0, th = 0;
+		if (getenv("PANDORYPOP_TEST_SIZE") && sscanf(getenv("PANDORYPOP_TEST_SIZE"), "%dx%d", &tw, &th) == 2 && tw > 0 && th > 0) {
+			start_fullscreen = 0; pop_window_width = tw; pop_window_height = th;
+		}
+	}
+#endif
 #ifdef SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING
 	SDL_SetHint(SDL_HINT_WINDOWS_DISABLE_THREAD_NAMING, "1");
 #endif
@@ -2636,6 +2688,9 @@ void set_gr_mode(byte grmode) {
 
 	apply_aspect_ratio();
 	window_resized();
+#ifdef PANDORY
+	pandory_apply_scale();
+#endif
 
 	/* Migration to SDL2: everything is still blitted to onscreen_surface_, however:
 	 * SDL2 renders textures to the screen instead of surfaces; so, every screen
@@ -2788,6 +2843,29 @@ void update_screen() {
 	}
 	SDL_RenderClear(renderer_);
 	SDL_RenderCopy(renderer_, target_texture, NULL, NULL);
+#ifdef PANDORYPOP_SCALING_TEST
+	{ // read back the window at frame N and the 320x200 source: <out>.ppm and <out>.src (RGB24). Never built for the device.
+		static int frames = 0;
+		const char *out = getenv("PANDORYPOP_TEST_OUT");
+		int want = getenv("PANDORYPOP_TEST_FRAME") ? atoi(getenv("PANDORYPOP_TEST_FRAME")) : 200;
+		if (out && ++frames == want) {
+			int W = 0, H = 0; SDL_GetRendererOutputSize(renderer_, &W, &H);
+			unsigned char *px = (unsigned char *)malloc((size_t)W * H * 3);
+			// RenderReadPixels(NULL) reads only the logical viewport: lift the logical size to read the whole window (we exit right after)
+			SDL_RenderSetLogicalSize(renderer_, 0, 0);
+			SDL_RenderReadPixels(renderer_, NULL, SDL_PIXELFORMAT_RGB24, px, W * 3);
+			char name[512];
+			snprintf(name, sizeof(name), "%s.ppm", out);
+			FILE *f = fopen(name, "wb");
+			if (f) { fprintf(f, "P6\n%d %d\n255\n", W, H); fwrite(px, 1, (size_t)W * H * 3, f); fclose(f); }
+			snprintf(name, sizeof(name), "%s.src", out);
+			f = fopen(name, "wb");
+			if (f) { for (int y = 0; y < 200; ++y) fwrite((unsigned char *)surface->pixels + y * surface->pitch, 1, 320 * 3, f); fclose(f); }
+			free(px);
+			exit(0);
+		}
+	}
+#endif
 	SDL_RenderPresent(renderer_);
 }
 
@@ -3422,6 +3500,22 @@ void toggle_fullscreen(void) {
 	}
 }
 
+#ifdef PANDORY
+#include "../ports/pandory/pandory_keys.h"
+static void pandory_remap_event(SDL_Event *ev) {
+	static int logged = 0;
+	if (ev->type != SDL_KEYDOWN && ev->type != SDL_KEYUP) return;
+	int sc = ev->key.keysym.scancode;
+	int isdown = ev->type == SDL_KEYDOWN;
+	int mapped = pandory_key_event(sc, isdown, ev->key.repeat, is_menu_shown != 0);
+	if (isdown && !ev->key.repeat && logged < 24) {
+		logged++;
+		printf("key: scancode %d -> game scancode %d%s\n", sc, mapped, mapped != sc ? ", the game's" : "");
+	}
+	ev->key.keysym.scancode = (SDL_Scancode)mapped;
+}
+#endif
+
 bool ignore_tab = false;
 
 void process_events() {
@@ -3432,6 +3526,9 @@ void process_events() {
 	// simultaneous SDL2 KEYDOWN and TEXTINPUT events.)
 	SDL_Event event;
 	while (SDL_PollEvent(&event) == 1) { // while there are still events to be processed
+#ifdef PANDORY
+		pandory_remap_event(&event);
+#endif
 		switch (event.type) {
 			case SDL_KEYDOWN:
 			{

@@ -478,10 +478,18 @@ void set_options_to_default() {
 	enable_flash = 1;
 	enable_text = 1;
 	enable_info_screen = 1;
+#ifdef PANDORY
+	start_fullscreen = 1; // the cabinet's screen
+#else
 	start_fullscreen = 0;
+#endif
 	use_hardware_acceleration = 2;
 	use_correct_aspect_ratio = 0;
+#ifdef PANDORY
+	use_integer_scaling = 1;
+#else
 	use_integer_scaling = 0;
+#endif
 	scaling_type = 0;
 	enable_controller_rumble = 1;
 	joystick_only_horizontal = 1;
