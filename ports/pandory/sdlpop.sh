@@ -36,7 +36,9 @@ echo "audio: $(amixer sget Master 2>/dev/null | grep -m1 'Playback [0-9]')" >> "
 # Picture: the default is the largest whole-number size (640x480 screen: 2x). Remove the # to change it:
 #   fit = fills the screen keeping the shape, stretch = the original 4:3 shape (taller pixels)
 # export PANDORYPOP_SCALE=fit
+# libs/ holds SDL2_image for the Pandora Box DX 1.1 (board K6216), which does not have it. The box's own libraries come first, so every other box uses its own.
 HOME="$GAME_DIR" \
+LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}/lib:/usr/lib:$GAME_DIR/libs" \
     ./"$BIN_NAME" "$@" >> "$LOG" 2>&1
 EXIT_CODE=$?
 echo "${BIN_NAME} exit code: $EXIT_CODE (128 + n: killed by signal n)" >> "$LOG"
